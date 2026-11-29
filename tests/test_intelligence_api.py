@@ -87,3 +87,36 @@ def test_simulate_model_switch_endpoint(monkeypatch):
     assert body["scenario"] == "model_switch"
     assert body["annual_savings_usd"] is not None
     assert body["notes"]
+
+
+def test_configure_webhook_starts_alert_loop_once(monkeypatch):
+    import asyncio
+
+    fake = fakeredis.FakeRedis(decode_responses=True)
+    monkeypatch.setattr("main.get_redis", lambda: fake)
+    monkeypatch.delenv("FLUXMETER_INTEL_WEBHOOK_URL", raising=False)
+
+    import intelligence.intel_alert_worker as worker
+
+    worker._loop_task = None
+    started = []
+
+    async def fake_loop(r):
+        started.append(True)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(worker, "intel_alert_loop", fake_loop)
+
+    from main import app
+
+    body = {"url": "https://example.com/intel", "secret": "s"}
+    try:
+        with TestClient(app) as client:
+            assert client.post("/intelligence/alerts/webhook", json=body).status_code == 200
+            assert started == [True]
+            assert client.post("/intelligence/alerts/webhook", json=body).status_code == 200
+            assert started == [True]
+    finally:
+        if worker._loop_task is not None:
+            worker._loop_task.cancel()
+            worker._loop_task = None

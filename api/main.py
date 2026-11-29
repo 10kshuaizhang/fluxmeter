@@ -31,7 +31,7 @@ from reservation import Reservation
 from tenant_keys import budget_prefix_for_read, budget_prefix_for_write, scope_prefix, scope_prefix_for_read
 from billing_export import billing_export_loop, link_customer_platform, link_customer_stripe
 from pricing_loader import PricingCatalog, billing_period_month, get_catalog, reload_catalog
-from intelligence.intel_alert_worker import intel_alert_loop
+from intelligence.intel_alert_worker import ensure_intel_alert_loop
 from usage_buckets import read_session, read_usage_bucket, rollup_day_key, rollup_month_key
 from usage_query import (
     apply_model_cost_adjustment,
@@ -59,7 +59,7 @@ from ingestion import (
 app = FastAPI(
     title="FluxMeter API",
     description="Real-time token usage and budget queries",
-    version="4.8.5",
+    version="4.8.6",
 )
 
 logger = logging.getLogger(__name__)
@@ -113,7 +113,7 @@ async def start_background_tasks():
     if os.getenv("STRIPE_API_KEY"):
         asyncio.create_task(billing_export_loop(r))
     if os.getenv("FLUXMETER_INTEL_WEBHOOK_URL") or r.get("intel:webhook:url"):
-        asyncio.create_task(intel_alert_loop(r))
+        ensure_intel_alert_loop(r)
     if WATERMARK_HEARTBEAT_ENABLED:
         asyncio.create_task(watermark_heartbeat_loop(r))
 

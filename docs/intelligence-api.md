@@ -342,7 +342,7 @@ curl -s -X POST "http://localhost:8000/intelligence/alerts/webhook" \
   -d '{"url":"https://hooks.example.com/intel","secret":"whsec_..."}'
 ```
 
-Or set env: `FLUXMETER_INTEL_WEBHOOK_URL`, `FLUXMETER_INTEL_WEBHOOK_SECRET`. Background worker polls every 300s.
+Or set env: `FLUXMETER_INTEL_WEBHOOK_URL`, `FLUXMETER_INTEL_WEBHOOK_SECRET`. POST starts the background worker if it is not already running. The worker polls every 300s and sends each alert type at most once per billing period.
 
 ---
 

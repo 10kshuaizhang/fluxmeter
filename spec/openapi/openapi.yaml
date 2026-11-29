@@ -4,7 +4,7 @@ info:
   description: |
     Real-time token usage queries, HTTP ingest, and budget enforcement.
     Implements the FluxMeter open spec — see `spec/schema/` and `spec/openapi/`.
-  version: 4.8.5
+  version: 4.8.6
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -980,7 +980,7 @@ paths:
   /intelligence/alerts/webhook:
     post:
       summary: Configure intelligence alert webhook
-      description: Admin only. Alternative to FLUXMETER_INTEL_WEBHOOK_URL env.
+      description: Admin only. Alternative to FLUXMETER_INTEL_WEBHOOK_URL env. Starts the alert loop if it is not already running.
       requestBody:
         required: true
         content:

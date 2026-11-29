@@ -14,6 +14,18 @@ Format: `[version] — date — summary`
 ### Fixed
 - Java CI workflow parses again: job-level `continue-on-failure` (invalid GitHub Actions syntax since PR #6) is now `continue-on-error`, so Gradle CI can start. `dependency-submission` remains non-blocking. Engine and SDK versions are unchanged.
 
+## [4.8.6] — 2026-11-29
+
+### Fixed
+- `INTEL_FORECAST_RISK` can fire for global scope: forecast now reads `budget:global:initial_balance_usd` (same Budget key as `POST /budget/global`, tenant-prefixed when applicable) instead of always returning `no_budget`.
+- Intelligence alert debounce lasts the billing period (key remains `intel:alert:{type}:{period}:sent`; TTL is seconds until period end) rather than 24 hours, so a sustained spike does not re-alert daily.
+- `INTEL_MARGIN_LOSS` writes `intel:snapshot:loss_customers:{period}` only after a successful webhook delivery, so a 4xx/failed POST is retried on the next tick.
+- `POST /intelligence/alerts/webhook` starts the intelligence alert loop if it is not already running (idempotent; no duplicate loops). Env `FLUXMETER_INTEL_WEBHOOK_URL` still starts it at API startup.
+
+### Notes
+- Global forecast-risk uses the existing customer-budget Redis layout with id `global`, not a sum of per-customer wallets. Configure it with `POST /budget/global`.
+- Engine/API **4.8.6**. Python SDK remains **2.0.2**.
+
 ## [4.8.5] — 2026-11-24
 
 ### Fixed
