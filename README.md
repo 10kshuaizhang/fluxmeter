@@ -91,7 +91,7 @@ make demo-proof
 make demo && make demo-record   # writes demo.gif from demo.tape
 ```
 
-See also: [docs/intelligence-api.md](docs/intelligence-api.md) · [docs/gateway.md](docs/gateway.md)
+See also: [docs/intelligence-api.md](docs/intelligence-api.md) (rule-based analysis over Redis rollups: spend delta, unit economics, catalog-priced simulation, linear forecast vs `initial_balance_usd` including `POST /budget/global`; not budget enforcement and not a zero-overspend guarantee) · [docs/gateway.md](docs/gateway.md)
 
 Starts Kafka, Flink, Redis, and the API. Open:
 

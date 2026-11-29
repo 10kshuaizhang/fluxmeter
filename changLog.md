@@ -8,6 +8,9 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+### Changed
+- Intelligence docs/README: describe threshold/rule-based signals instead of "prescriptive monetization" or "anomaly alerts"; align root-cause and simulate examples with live function output; document cost-spike as month-to-date vs the full previous month; per-customer forecast budget as `initial_balance_usd` and global as `POST /budget/global` (`budget:global:initial_balance_usd`). Keep v4.8.6 wording that POST starts the alert loop and each alert type is sent at most once per billing period. No runtime change.
+
 ### Added
 - `examples/wrap_runaway.py`: self-contained SDK `wrap(OpenAI())` runaway reproduction for the blog article. Local mock upstream (no provider key), script-owned $0.30 budget, depends on PyPI `fluxmeter>=2.0.2` plus `openai`. Engine and SDK code are unchanged.
 
