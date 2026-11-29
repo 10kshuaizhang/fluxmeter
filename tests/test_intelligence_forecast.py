@@ -38,6 +38,16 @@ def test_forecast_over_budget():
     assert fc.status in ("at_risk", "over_budget", "on_track")
 
 
+def test_forecast_global_reads_budget_global_key():
+    r = fakeredis.FakeRedis(decode_responses=True)
+    for day in range(1, 6):
+        _seed_day(r, "c1", f"2026-07-{day:02d}", 20.0)
+    r.set("budget:global:initial_balance_usd", "50")
+    fc = compute_forecast(r, period="2026-07", scope="global")
+    assert fc.budget_usd == 50.0
+    assert fc.status in ("at_risk", "over_budget")
+
+
 def test_forecast_reads_tenant_budget_key():
     r = fakeredis.FakeRedis(decode_responses=True)
     for day in range(1, 4):

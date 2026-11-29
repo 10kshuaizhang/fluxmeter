@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from typing import Any
 
 import redis
@@ -48,14 +49,24 @@ def detect_cost_spike(r: redis.Redis, *, period: str) -> IntelAlertPayload | Non
     )
 
 
-def detect_margin_loss(r: redis.Redis, *, period: str) -> IntelAlertPayload | None:
-    economics = compute_unit_economics(r, period=period)
-    loss_ids = {e.customer_id for e in economics if e.status == "loss"}
+def _loss_snapshot_key(period: str) -> str:
+    return f"intel:snapshot:loss_customers:{period}"
 
-    snap_key = f"intel:snapshot:loss_customers:{period}"
-    prev_raw = r.get(snap_key)
+
+def _loss_customer_ids(r: redis.Redis, period: str) -> set[str]:
+    economics = compute_unit_economics(r, period=period)
+    return {e.customer_id for e in economics if e.status == "loss"}
+
+
+def commit_margin_loss_snapshot(r: redis.Redis, period: str) -> None:
+    loss_ids = _loss_customer_ids(r, period)
+    r.set(_loss_snapshot_key(period), json.dumps(sorted(loss_ids)), ex=86400 * 400)
+
+
+def detect_margin_loss(r: redis.Redis, *, period: str) -> IntelAlertPayload | None:
+    loss_ids = _loss_customer_ids(r, period)
+    prev_raw = r.get(_loss_snapshot_key(period))
     prev_ids = set(json.loads(prev_raw)) if prev_raw else set()
-    r.set(snap_key, json.dumps(sorted(loss_ids)), ex=86400 * 400)
 
     new_loss = loss_ids - prev_ids
     if not new_loss:
@@ -102,8 +113,25 @@ def should_send_alert(r: redis.Redis, alert_type: str, period: str) -> bool:
     return not r.exists(alert_debounce_key(alert_type, period))
 
 
+def _period_debounce_ttl_seconds(period: str) -> int:
+    year, month = int(period[:4]), int(period[5:7])
+    if month == 12:
+        end = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+    else:
+        end = datetime(year, month + 1, 1, tzinfo=timezone.utc)
+    remaining = int((end - datetime.now(timezone.utc)).total_seconds())
+    if remaining > 0:
+        return remaining
+    # Period-scoped key; keep historical periods from re-alerting in tests/retries.
+    return 86400 * 40
+
+
 def mark_alert_sent(r: redis.Redis, alert_type: str, period: str) -> None:
-    r.set(alert_debounce_key(alert_type, period), "1", ex=86400)
+    r.set(
+        alert_debounce_key(alert_type, period),
+        "1",
+        ex=_period_debounce_ttl_seconds(period),
+    )
 
 
 def get_webhook_config(r: redis.Redis) -> tuple[str, str]:

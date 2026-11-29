@@ -2,7 +2,7 @@
 
 Tracks implementation status against [docs/DESIGN.md](docs/DESIGN.md). See [changLog.md](changLog.md) for version history and [ROADMAP.md](ROADMAP.md) for forward-looking plan.
 
-**Current version:** 4.8.5 · Python SDK **2.0.2**
+**Current version:** 4.8.6 · Python SDK **2.0.2**
 **Current phase:** Metering custody/performance hardening (**active**) · Pillar B Intelligence (**complete/demand-gated**) · Phase G Gateway (**done**)
 **Design status:** APPROVED (2026-06-16) · Intelligence pivot APPROVED (2026-07-11)  
 **Research:** [docs/industry-billing-research-2026.md](docs/industry-billing-research-2026.md) · plan: [ROADMAP.md](ROADMAP.md) · pivot: [docs/superpowers/specs/2026-07-11-intelligence-pivot-design.md](docs/superpowers/specs/2026-07-11-intelligence-pivot-design.md)
@@ -218,6 +218,7 @@ Tracks implementation status against [docs/DESIGN.md](docs/DESIGN.md). See [chan
 
 ## Recent Activity
 
+- **2026-11-29** — **v4.8.6 intelligence alerting fixes**: global `INTEL_FORECAST_RISK` reads `budget:global:initial_balance_usd` (same key as `POST /budget/global`); debounce TTL lasts the billing period; margin-loss snapshot commits only after webhook success; `POST /intelligence/alerts/webhook` starts the alert loop if it is not running.
 - **2026-11-24** — Added `examples/wrap_runaway.py` (blog SDK runaway reproduction): local mock OpenAI, script sets a $0.30 budget, depends on PyPI `fluxmeter>=2.0.2` + `openai`. Engine and SDK code unchanged.
 - **2026-11-24** — Java CI `gradle.yml` used invalid job key `continue-on-failure` (PR #6), so every `main` run failed at workflow parse with 0s duration. Replaced with `continue-on-error`; `dependency-graph-continue-on-failure` is unchanged. Engine version unchanged.
 - **2026-11-24** — **v4.8.5 runaway wow demo**: `make demo-runaway` runs the same $0.30 / $0.03-per-call agent loop twice on a warm stack with a local mock (no provider key) — unguarded vs FluxMeter Gateway — and prints calls, spend, budget, overspend/debt, and time to stop. Optional `demo-runaway.tape`. Uses the Gateway path.

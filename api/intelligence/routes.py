@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from auth import require_admin_key, require_api_key, resolve_tenant_from_key
 from intelligence.connectors.openmeter import import_openmeter_events
 from intelligence.alerts import set_webhook_config
+from intelligence.intel_alert_worker import ensure_intel_alert_loop
 from intelligence.forecast import compute_forecast
 from intelligence.models import (
     CustomerEconomics,
@@ -222,6 +223,8 @@ class IntelWebhookBody(BaseModel):
 
 
 @router.post("/alerts/webhook", dependencies=[Depends(require_admin_key)])
-def configure_intel_webhook(body: IntelWebhookBody) -> dict[str, str]:
-    set_webhook_config(_redis(), body.url, body.secret)
+async def configure_intel_webhook(body: IntelWebhookBody) -> dict[str, str]:
+    r = _redis()
+    set_webhook_config(r, body.url, body.secret)
+    ensure_intel_alert_loop(r)
     return {"status": "ok"}

@@ -24,14 +24,17 @@ def _current_day_of_month(period: str) -> int:
 
 
 def _budget_for_scope(r: redis.Redis, scope: str, tenant_id: str | None = None) -> float | None:
+    # Global forecast uses the same Budget Redis key as POST /budget/global
+    # (`budget:global:initial_balance_usd`, tenant-prefixed when applicable).
     if scope == "global":
-        return None
-    if scope.startswith("customer:"):
+        cid = "global"
+    elif scope.startswith("customer:"):
         cid = scope.split(":", 1)[1]
-        key = budget_prefix_for_read(r, tenant_id, cid)
-        initial = r.get(f"{key}:initial_balance_usd")
-        return float(initial) if initial is not None else None
-    return None
+    else:
+        return None
+    key = budget_prefix_for_read(r, tenant_id, cid)
+    initial = r.get(f"{key}:initial_balance_usd")
+    return float(initial) if initial is not None else None
 
 
 def compute_forecast(
