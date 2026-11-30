@@ -15,7 +15,7 @@ Tracks implementation status against [docs/DESIGN.md](docs/DESIGN.md). See [chan
 | Unit Economics (revenue vs cost, margin, loss alerts + recommendations) | Done — `GET /intelligence/unit-economics` + revenue store |
 | Scenario Simulation (≥3 what-if scenario types) | Done — model switch, prompt reduction, token grant |
 | Dual-source ingest: FluxMeter native + overlay (OpenMeter or Langfuse) | Done — native reader + OpenMeter overlay connector |
-| Prescriptive Finance/CEO summary page | Done — unit economics recommendations + root-cause narrative |
+| Finance/CEO summary page | Done — unit economics recommendations + root-cause narrative |
 | Landing page realignment (Layer 4 narrative) | Done — README + docs/intelligence-api.md |
 
 ## Phase 6 Checklist (Intelligence v1.0 — Pillar B) — **done**
@@ -24,8 +24,8 @@ Tracks implementation status against [docs/DESIGN.md](docs/DESIGN.md). See [chan
 |------|--------|
 | Pricing Optimizer (recommendations + ROI) | Done — `GET /intelligence/pricing-recommendations` |
 | Profitability Dashboard (margin + trends) | Done — `GET /intelligence/profitability` |
-| Anomaly Alerts + webhook workflow | Done — `intel_alert_worker.py` + `POST /intelligence/alerts/webhook` |
-| Basic Forecasting (spend vs budget) | Done — `GET /intelligence/forecast` |
+| Threshold/rule-based signals + webhook workflow | Done — `intel_alert_worker.py` + `POST /intelligence/alerts/webhook` (POST starts the loop; debounce once per billing period; `test_intel_alert_worker_delivers` still inlines `collect_alerts`) |
+| Basic Forecasting (spend vs `initial_balance_usd`) | Done — `GET /intelligence/forecast` |
 | Export / Sharing (Finance report) | Done — `GET /intelligence/report?format=markdown` |
 
 ## Phase G Checklist (Gateway P1 — Pillar A) — **done**
@@ -218,6 +218,7 @@ Tracks implementation status against [docs/DESIGN.md](docs/DESIGN.md). See [chan
 
 ## Recent Activity
 
+- **2026-11-29** — Docs-only intelligence accuracy pass (rebased onto v4.8.6): replaced "prescriptive monetization" / "anomaly alerts" with threshold/rule-based descriptions; aligned root-cause and simulate examples with live output; documented cost-spike as month-to-date vs full previous month; per-customer forecast budget as `initial_balance_usd` and global as `POST /budget/global` (`budget:global:initial_balance_usd`); kept debounce-once-per-billing-period and POST-starts-the-loop wording from the alerting fix. No further code change.
 - **2026-11-29** — **v4.8.6 intelligence alerting fixes**: global `INTEL_FORECAST_RISK` reads `budget:global:initial_balance_usd` (same key as `POST /budget/global`); debounce TTL lasts the billing period; margin-loss snapshot commits only after webhook success; `POST /intelligence/alerts/webhook` starts the alert loop if it is not running.
 - **2026-11-24** — Added `examples/wrap_runaway.py` (blog SDK runaway reproduction): local mock OpenAI, script sets a $0.30 budget, depends on PyPI `fluxmeter>=2.0.2` + `openai`. Engine and SDK code unchanged.
 - **2026-11-24** — Java CI `gradle.yml` used invalid job key `continue-on-failure` (PR #6), so every `main` run failed at workflow parse with 0s duration. Replaced with `continue-on-error`; `dependency-graph-continue-on-failure` is unchanged. Engine version unchanged.

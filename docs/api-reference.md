@@ -903,7 +903,7 @@ while True:
 
 ## Intelligence
 
-Prescriptive monetization endpoints — root cause, unit economics, simulation, revenue overlay. Full guide with curl examples: **[intelligence-api.md](intelligence-api.md)**.
+Rule-based analysis over Redis usage/cost rollups — spend-delta decomposition, unit economics, catalog-priced simulation, linear forecast vs `initial_balance_usd` (per-customer or `POST /budget/global`), and threshold/rule-based webhook signals. These endpoints do not enforce budgets and do not guarantee zero overspend. Full guide with curl examples: **[intelligence-api.md](intelligence-api.md)**.
 
 ---
 

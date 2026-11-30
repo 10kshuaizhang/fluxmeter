@@ -2,7 +2,7 @@
 
 **Base URL:** `http://localhost:8000` (development) or your production endpoint.
 
-Prescriptive monetization endpoints — root cause, unit economics, what-if simulation, and revenue overlay ingest. Reads native FluxMeter usage/cost rollups from Redis; optional revenue from OpenMeter overlay or manual admin POST.
+Rule-based analysis over Redis usage/cost rollups: spend-delta decomposition, unit economics, catalog-priced what-if simulation, linear forecast, and optional revenue overlay (OpenMeter or admin POST). These endpoints do not enforce budgets and do not guarantee zero overspend.
 
 **Auth:** Most endpoints require `X-API-Key` (`FLUXMETER_API_KEY`). Admin endpoints require `FLUXMETER_ADMIN_KEY`. See [api-reference.md](api-reference.md#authentication).
 
@@ -12,7 +12,7 @@ Prescriptive monetization endpoints — root cause, unit economics, what-if simu
 
 ## `GET /intelligence/root-cause`
 
-Decompose spend change between two months by model, customer, and attribution dimensions.
+Decompose spend change between two months by model, customer, and attribution dimensions. Each contributor's `share_of_total_delta_pct` is that row's delta divided by the total cost delta (a model row and a customer row can each show 100 when one model and one customer account for the whole change).
 
 **Query parameters:**
 
@@ -37,7 +37,7 @@ curl -s "http://localhost:8000/intelligence/root-cause?period=2026-07&baseline_p
   "baseline_cost_usd": 100.0,
   "delta_usd": 40.0,
   "delta_pct": 40.0,
-  "summary": "Cost +40.0% vs 2026-06. Top driver: model gpt-4o (72% of change).",
+  "summary": "Cost +40.0% vs 2026-06. Top driver: model gpt-4o (100% of change).",
   "contributors": [
     {
       "dimension": "model",
@@ -45,7 +45,16 @@ curl -s "http://localhost:8000/intelligence/root-cause?period=2026-07&baseline_p
       "current_cost_usd": 100.0,
       "baseline_cost_usd": 60.0,
       "delta_usd": 40.0,
-      "delta_pct": 66.7,
+      "delta_pct": 66.66666666666666,
+      "share_of_total_delta_pct": 100.0
+    },
+    {
+      "dimension": "customer",
+      "key": "c1",
+      "current_cost_usd": 140.0,
+      "baseline_cost_usd": 100.0,
+      "delta_usd": 40.0,
+      "delta_pct": 40.0,
       "share_of_total_delta_pct": 100.0
     }
   ]
@@ -102,7 +111,7 @@ curl -s "http://localhost:8000/intelligence/unit-economics?period=2026-07" \
 
 ## `POST /intelligence/simulate`
 
-What-if scenario simulation. Pure pricing math — no Redis writes.
+What-if scenario simulation. Catalog-priced arithmetic only — no Redis writes and no live traffic.
 
 **Scenario types:**
 
@@ -162,13 +171,13 @@ curl -s -X POST "http://localhost:8000/intelligence/simulate" \
 ```json
 {
   "scenario": "model_switch",
-  "annual_savings_usd": 1234.56,
+  "annual_savings_usd": -36.0,
   "annual_profit_delta_usd": null,
-  "notes": "Switch gpt-4o → claude-sonnet-4: $102.88/mo → $0.00/mo (+$102.88/mo)"
+  "notes": "Switch gpt-4o → claude-sonnet-4: $7.50/mo → $10.50/mo ($-3.00/mo)"
 }
 ```
 
-Returns `400` if required fields for the chosen scenario are missing.
+Returns `400` if required fields for the chosen scenario are missing. The example above is the current catalog (`config/pricing.json`) for 1,000,000 input + 500,000 output tokens: gpt-4o $2.50/$10.00 per million ($7.50) vs claude-sonnet-4 $3.00/$15.00 per million ($10.50). Annual figure is monthly delta × 12.
 
 ---
 
@@ -256,7 +265,7 @@ curl -s -X POST "http://localhost:8000/intelligence/import/openmeter?period=2026
 
 ## `GET /intelligence/summary`
 
-Prescriptive one-pager for Finance/CEO: root-cause headline plus list of unprofitable customers.
+Root-cause headline plus customers whose revenue − cost is negative for the period.
 
 **Query parameters:**
 
@@ -274,16 +283,16 @@ curl -s "http://localhost:8000/intelligence/summary?period=2026-07&baseline_peri
 
 ```json
 {
-  "headline": "Cost +40.0% vs 2026-06. Top driver: model gpt-4o (72% of change). 1 customer(s) unprofitable in 2026-07.",
-  "root_cause_summary": "Cost +40.0% vs 2026-06. Top driver: model gpt-4o (72% of change).",
+  "headline": "Cost +40.0% vs 2026-06. Top driver: model gpt-4o (100% of change). 1 customer(s) unprofitable in 2026-07.",
+  "root_cause_summary": "Cost +40.0% vs 2026-06. Top driver: model gpt-4o (100% of change).",
   "loss_customers": [
     {
-      "customer_id": "cust_a",
+      "customer_id": "c1",
       "period": "2026-07",
-      "revenue_usd": 500.0,
-      "cost_usd": 620.0,
-      "margin_usd": -120.0,
-      "margin_pct": -24.0,
+      "revenue_usd": 80.0,
+      "cost_usd": 140.0,
+      "margin_usd": -60.0,
+      "margin_pct": -75.0,
       "status": "loss",
       "recommendation": "Customer losing money — suggest plan upgrade or usage cap"
     }
@@ -315,11 +324,30 @@ curl -s "http://localhost:8000/intelligence/profitability?period=2026-07&months=
 
 ### `GET /intelligence/forecast`
 
-Linear spend forecast vs budget (`on_track` | `at_risk` | `over_budget` | `no_budget`).
+Linear spend forecast vs a budget figure (`on_track` | `at_risk` | `over_budget` | `no_budget`).
+
+For `scope=customer:{id}`, `budget_usd` is that customer's Redis `initial_balance_usd` (tenant-prefixed when the API key has a tenant). For `scope=global`, it is `budget:global:initial_balance_usd` — the same Budget key as `POST /budget/global`, not a sum of per-customer wallets. In both cases it is not remaining balance and not `initial_balance + topups`. If that key is unset, status is `no_budget`.
+
+Forecast is month-to-date cost divided by `max(days with data, current UTC day, 1)`, times remaining days in the month. `at_risk` is forecast > 85% of that budget; `over_budget` is forecast > 100%. This is an extrapolation, not an enforcement signal, and does not guarantee zero overspend.
 
 ```bash
-curl -s "http://localhost:8000/intelligence/forecast?period=2026-07&scope=global" \
+curl -s "http://localhost:8000/intelligence/forecast?period=2026-11&scope=customer:cust_a" \
   -H "X-API-Key: $FLUXMETER_API_KEY" | jq .
+```
+
+**Example response** (seeded: $10/day for 29 days of 2026-11, `initial_balance_usd=400`):
+
+```json
+{
+  "period": "2026-11",
+  "scope": "customer:cust_a",
+  "mtd_cost_usd": 290.0,
+  "forecast_eom_cost_usd": 300.0,
+  "budget_usd": 400.0,
+  "variance_usd": -100.0,
+  "status": "on_track",
+  "summary": "Forecast EOM $300.00 on track vs budget $400.00"
+}
 ```
 
 ### `GET /intelligence/report`
@@ -333,7 +361,13 @@ curl -s "http://localhost:8000/intelligence/report?period=2026-07&baseline_perio
 
 ### `POST /intelligence/alerts/webhook` (admin)
 
-Configure webhook for anomaly alerts (`INTEL_COST_SPIKE`, `INTEL_MARGIN_LOSS`, `INTEL_FORECAST_RISK`).
+Configure a webhook URL for threshold/rule-based signals (`INTEL_COST_SPIKE`, `INTEL_MARGIN_LOSS`, `INTEL_FORECAST_RISK`). These are not statistical anomaly detectors.
+
+| Signal | Rule |
+|--------|------|
+| `INTEL_COST_SPIKE` | Global month-to-date cost vs the **full previous calendar month**, when the increase is strictly greater than `INTEL_COST_SPIKE_PCT` (default 25). Because the current month is always partial, the threshold can be crossed late in the month, or not at all. |
+| `INTEL_MARGIN_LOSS` | Customers whose revenue − cost is negative and who were not already in that set. Customers without revenue overlay stay `unknown_revenue` and are never treated as loss. |
+| `INTEL_FORECAST_RISK` | Global forecast status is `at_risk` or `over_budget`. Global budget is `POST /budget/global` (`budget:global:initial_balance_usd`); without that key the status stays `no_budget` and this signal does not fire. |
 
 ```bash
 curl -s -X POST "http://localhost:8000/intelligence/alerts/webhook" \
@@ -342,7 +376,9 @@ curl -s -X POST "http://localhost:8000/intelligence/alerts/webhook" \
   -d '{"url":"https://hooks.example.com/intel","secret":"whsec_..."}'
 ```
 
-Or set env: `FLUXMETER_INTEL_WEBHOOK_URL`, `FLUXMETER_INTEL_WEBHOOK_SECRET`. POST starts the background worker if it is not already running. The worker polls every 300s and sends each alert type at most once per billing period.
+Or set env: `FLUXMETER_INTEL_WEBHOOK_URL`, `FLUXMETER_INTEL_WEBHOOK_SECRET`. POST starts the background worker if it is not already running. The worker polls every 300s (`INTEL_ALERT_INTERVAL_SEC`) and sends each alert type at most once per billing period.
+
+Intelligence unit tests cover detectors, forecast, simulation, `deliver_pending_intel_alerts`, and that POST starts the loop once (stubbed `intel_alert_loop`). `test_intel_alert_worker_delivers` still inlines `collect_alerts` rather than sleeping in the async loop.
 
 ---
 

@@ -862,8 +862,8 @@ paths:
           description: period required in body or query
   /intelligence/summary:
     get:
-      summary: Prescriptive Finance/CEO summary
-      description: Root-cause headline plus unprofitable customers for the period.
+      summary: Finance/CEO summary
+      description: Root-cause headline plus customers whose revenue minus cost is negative for the period.
       parameters:
         - name: period
           in: query
@@ -930,7 +930,8 @@ paths:
                 $ref: "#/components/schemas/ProfitabilityDashboard"
   /intelligence/forecast:
     get:
-      summary: Spend forecast vs budget
+      summary: Linear spend forecast vs initial_balance_usd
+      description: Per-customer budget_usd is Redis initial_balance_usd (not remaining balance). Global scope reads budget:global:initial_balance_usd (same key as POST /budget/global). Unset key yields status no_budget. at_risk when forecast exceeds 85% of that figure; over_budget when it exceeds 100%.
       parameters:
         - name: period
           in: query
@@ -979,8 +980,8 @@ paths:
           description: Report JSON or markdown
   /intelligence/alerts/webhook:
     post:
-      summary: Configure intelligence alert webhook
-      description: Admin only. Alternative to FLUXMETER_INTEL_WEBHOOK_URL env. Starts the alert loop if it is not already running.
+      summary: Configure intelligence signal webhook
+      description: Admin only. Alternative to FLUXMETER_INTEL_WEBHOOK_URL env. Starts the alert loop if it is not already running. Threshold/rule-based signals, not statistical anomaly detection. INTEL_COST_SPIKE compares month-to-date cost against the full previous calendar month. Each alert type is sent at most once per billing period.
       requestBody:
         required: true
         content:
@@ -1457,6 +1458,7 @@ components:
         budget_usd:
           type: number
           nullable: true
+          description: Redis initial_balance_usd for the scope — customer:{id}, or budget:global:initial_balance_usd for global (POST /budget/global). Null when unset.
         variance_usd:
           type: number
           nullable: true
